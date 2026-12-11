@@ -1,0 +1,1295 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>國小二年級數學練習卷生成器 — 兩步驟雙比較應用題</title>
+  <!-- 載入 Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- 載入 Google Fonts 支援清晰繁體中文與標楷/黑體風格 -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@600;700&display=swap" rel="stylesheet">
+  
+  <style>
+    /* 基礎字體設定：優先使用系統標楷體或 Noto Serif TC，讓低年級孩童更容易辨識筆畫 */
+    .exam-font {
+      font-family: "BiauKai", "DFKai-SB", "標楷體", "Noto Serif TC", "Noto Sans TC", serif;
+    }
+    .ui-font {
+      font-family: "Noto Sans TC", -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+
+    /* 模擬 A4 紙張在螢幕上的視覺效果 */
+    @media screen {
+      body {
+        background-color: #f1f5f9;
+      }
+      .a4-sheet {
+        width: 210mm;
+        min-height: 297mm;
+        margin: 24px auto;
+        background: white;
+        box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
+        padding: 15mm 17mm;
+        border-radius: 4px;
+        transition: all 0.3s ease;
+      }
+      @media (max-width: 820px) {
+        .a4-sheet {
+          width: 96%;
+          min-height: auto;
+          padding: 16px;
+          margin: 12px auto;
+        }
+      }
+    }
+
+    /* 列印專用樣式設定 */
+    @media print {
+      @page {
+        size: A4 portrait;
+        margin: 10mm 12mm;
+      }
+      body {
+        background: white !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+      .no-print {
+        display: none !important;
+      }
+      .a4-sheet {
+        width: 100% !important;
+        min-height: auto !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        box-shadow: none !important;
+        border: none !important;
+      }
+      .question-item {
+        page-break-inside: avoid;
+        break-inside: avoid;
+      }
+    }
+
+    [contenteditable="true"]:hover {
+      background-color: #fef9c3;
+      outline: 1px dashed #eab308;
+      border-radius: 4px;
+    }
+    [contenteditable="true"]:focus {
+      background-color: #fef08a;
+      outline: 2px solid #ca8a04;
+      border-radius: 4px;
+    }
+  </style>
+</head>
+<body class="ui-font text-slate-800 antialiased">
+
+  <!-- 頂部控制面板（列印時自動隱藏） -->
+  <header class="no-print sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200 shadow-sm">
+    <div class="max-w-5xl mx-auto px-4 py-3.5">
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3 mb-3">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-amber-500 text-white flex items-center justify-center font-bold text-lg shadow-sm">
+            二
+          </div>
+          <div>
+            <h1 class="text-base sm:text-lg font-bold text-slate-800 leading-tight">國小二年級數學考卷生成器（九九乘法橫式 ＋ 雙比較應用題）</h1>
+            <p class="text-xs text-slate-500">個位數×個位數純數字橫式計算 ＋ 兩步驟雙比較應用題（多、少、貴、便宜、重、輕均分）・A4 列印版</p>
+          </div>
+        </div>
+
+        <!-- 主要動作按鈕區 -->
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="btn-generate" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 active:bg-amber-700 text-white font-medium text-sm shadow-sm transition cursor-pointer">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+            重新生成題目
+          </button>
+
+          <button id="btn-toggle-answer" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 font-medium text-sm transition cursor-pointer">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+            <span id="text-toggle-answer">顯示解答</span>
+          </button>
+
+          <button id="btn-print-newtab" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white font-medium text-sm shadow-sm transition cursor-pointer" title="開啟無框架純淨列印分頁，保證順利列印">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
+            新分頁開啟列印
+          </button>
+
+          <button id="btn-download-html" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 font-medium text-sm transition cursor-pointer" title="下載為獨立考卷網頁檔，隨時離線開啟列印">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+            下載考卷檔 (.html)
+          </button>
+
+          <button id="btn-print" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white font-medium text-sm shadow-sm transition cursor-pointer">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
+            直接列印
+          </button>
+        </div>
+      </div>
+
+      <!-- 篩選條件設定列 -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 pt-2.5 border-t border-slate-100 text-sm">
+        <!-- 0. 考卷題型組合 -->
+        <div class="flex items-center gap-2 bg-amber-50/70 px-3 py-1.5 rounded-xl border border-amber-200/80">
+          <label for="select-exam-mode" class="text-amber-900 font-semibold whitespace-nowrap">題型：</label>
+          <select id="select-exam-mode" class="w-full bg-transparent font-bold text-slate-800 focus:outline-none cursor-pointer">
+            <option value="mixed_all" selected>九九乘法橫式 ＋ 雙比較應用題</option>
+            <option value="double_comp">純兩步驟雙比較應用題</option>
+            <option value="mult_only">純九九乘法橫式計算</option>
+          </select>
+        </div>
+
+        <!-- 1. 題目數量 -->
+        <div class="flex items-center gap-2 bg-slate-50 px-3 py-1.5 rounded-xl border border-slate-200/80">
+          <label for="select-count" class="text-slate-600 font-medium whitespace-nowrap">題數：</label>
+          <select id="select-count" class="w-full bg-transparent font-semibold text-slate-800 focus:outline-none cursor-pointer">
+            <option value="12">12 題（6乘法＋6應用・單頁寬鬆）</option>
+            <option value="16" selected>16 題（10乘法＋6應用・單頁推薦）</option>
+            <option value="20">20 題（12乘法＋8應用・單頁充實）</option>
+            <option value="24">24 題（16乘法＋8應用・高題量）</option>
+            <option value="30">30 題（20乘法＋10應用・雙頁測驗）</option>
+          </select>
+        </div>
+
+        <!-- 2. 比較詞類別 -->
+        <div class="flex items-center gap-2 bg-slate-50 px-3 py-1.5 rounded-xl border border-slate-200/80">
+          <label for="select-category" class="text-slate-600 font-medium whitespace-nowrap">比較詞：</label>
+          <select id="select-category" class="w-full bg-transparent font-semibold text-slate-800 focus:outline-none cursor-pointer">
+            <option value="balanced_all" selected>六大比較詞平均分配</option>
+            <option value="quantity">只出數量（多 / 少）</option>
+            <option value="price">只出價錢（貴 / 便宜）</option>
+            <option value="weight">只出重量（重 / 輕）</option>
+          </select>
+        </div>
+
+        <!-- 3. 順向/逆向思考模式 -->
+        <div class="flex items-center gap-2 bg-slate-50 px-3 py-1.5 rounded-xl border border-slate-200/80">
+          <label for="select-direction" class="text-slate-600 font-medium whitespace-nowrap">比較方向：</label>
+          <select id="select-direction" class="w-full bg-transparent font-semibold text-slate-800 focus:outline-none cursor-pointer">
+            <option value="mixed" selected>順逆向全混合（挑戰思考）</option>
+            <option value="forward_only">純順向遞推（乙比甲…丙比乙…）</option>
+            <option value="has_reverse">包含逆向反推（如甲比乙貴…）</option>
+          </select>
+        </div>
+
+        <!-- 4. 進位/退位與乘法範圍設定 -->
+        <div class="flex items-center gap-2 bg-slate-50 px-3 py-1.5 rounded-xl border border-slate-200/80">
+          <label for="select-carry" class="text-slate-600 font-medium whitespace-nowrap">難度：</label>
+          <select id="select-carry" class="w-full bg-transparent font-semibold text-slate-800 focus:outline-none cursor-pointer">
+            <option value="any" selected>全部混合（2～9 乘法＋進退位）</option>
+            <option value="no_carry">不進退位＋2～5 基礎乘法</option>
+            <option value="with_carry">進退位＋6～9 進階乘法</option>
+          </select>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- 提示訊息與關鍵字分布統計條（僅在螢幕顯示，列印自動隱藏） -->
+  <div class="no-print max-w-4xl mx-auto mt-3 px-4 space-y-2 text-xs text-slate-600">
+    <!-- 直接列印無反應時的安全引導橫幅 -->
+    <div id="print-fallback-banner" class="hidden bg-blue-50 border border-blue-200 text-blue-900 px-3.5 py-2.5 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-2 shadow-xs">
+      <div class="flex items-start sm:items-center gap-2">
+        <span class="text-base leading-none">🖨️</span>
+        <span><strong>列印視窗沒有彈出嗎？</strong>因內嵌預覽視窗安全限制，請點藍色<strong>「新分頁開啟列印」</strong>，或按鍵盤 <kbd class="px-1.5 py-0.5 bg-white border border-blue-300 rounded font-mono text-[11px]">Ctrl + P</kbd>（Mac 為 <kbd class="px-1.5 py-0.5 bg-white border border-blue-300 rounded font-mono text-[11px]">Cmd + P</kbd>）。</span>
+      </div>
+      <button id="btn-banner-newtab" type="button" class="self-end sm:self-center shrink-0 px-3 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-medium text-xs cursor-pointer">
+        立即在新分頁開啟
+      </button>
+    </div>
+
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <span>💡 九九乘法為「個位數 × 個位數」純數字橫式計算（含括號填乘數/被乘數變化題）；雙比較應用題數字嚴格控制在 1～99 之間。</span>
+      <span id="status-badge" class="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 font-medium">目前模式：學生作答卷</span>
+    </div>
+
+    <!-- 即時顯示六大比較詞與九九乘法題數分布 -->
+    <div id="distribution-bar" class="flex flex-wrap items-center gap-1.5 bg-white px-3 py-2 rounded-xl border border-slate-200 shadow-xs">
+      <span class="font-bold text-slate-700 mr-1">本卷題型與比較詞分布：</span>
+      <!-- 由 JS 動態填入各詞數量徽章 -->
+    </div>
+  </div>
+
+  <!-- A4 考卷列印主體區 -->
+  <main class="a4-sheet exam-font text-black">
+    <!-- 考卷標頭區 -->
+    <div class="border-b-2 border-black pb-2 mb-3">
+      <div class="flex items-center justify-center relative">
+        <h2 id="exam-title" contenteditable="true" spellcheck="false" title="點擊可直接編輯考卷標題" class="text-xl sm:text-[23px] font-bold text-center tracking-wider px-2 py-0.5">
+          國小二年級數學練習卷 — 九九乘法與雙比較應用題
+        </h2>
+        <span id="answer-sheet-stamp" class="hidden ml-3 px-2.5 py-0.5 border-2 border-red-600 text-red-600 font-bold text-sm rounded-md transform -rotate-2">
+          解答卷
+        </span>
+      </div>
+
+      <!-- 學生資訊欄 -->
+      <div class="mt-2.5 flex flex-wrap items-center justify-between gap-y-1.5 text-[15px] sm:text-[16px]">
+        <div class="flex items-center gap-1">
+          <span>二年</span>
+          <span class="inline-block w-9 border-b border-black text-center">&nbsp;</span>
+          <span>班</span>
+        </div>
+        <div class="flex items-center gap-1">
+          <span>座號：</span>
+          <span class="inline-block w-11 border-b border-black text-center">&nbsp;</span>
+        </div>
+        <div class="flex items-center gap-1">
+          <span>姓名：</span>
+          <span class="inline-block w-24 border-b border-black text-center">&nbsp;</span>
+        </div>
+        <div class="flex items-center gap-1">
+          <span>家長簽名：</span>
+          <span class="inline-block w-20 border-b border-black text-center">&nbsp;</span>
+        </div>
+        <div class="flex items-center gap-1">
+          <span>得分：</span>
+          <span class="inline-block w-12 border-b border-black text-center">&nbsp;</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 第一大題：九九乘法純數字橫式區（有乘法題時顯示） -->
+    <div id="mult-section" class="mb-4">
+      <div class="mb-2 text-[16px] sm:text-[17px] font-bold flex items-center justify-between">
+        <span id="mult-heading">一、算算看（九九乘法）：</span>
+        <span id="mult-points-hint" class="text-xs sm:text-sm font-normal text-gray-700">（共 10 題）</span>
+      </div>
+      <div id="mult-container" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-x-4 gap-y-2.5 bg-slate-50/40 p-2.5 rounded-lg border border-slate-300">
+        <!-- 九九乘法橫式題目將由 JavaScript 渲染於此 -->
+      </div>
+    </div>
+
+    <!-- 第二大題：兩步驟雙比較應用題區（有應用題時顯示） -->
+    <div id="app-section">
+      <div class="mb-2 text-[16px] sm:text-[17px] font-bold flex items-center justify-between">
+        <span id="section-heading">二、把兩步驟的做法和答案記下來：</span>
+        <span id="points-hint" class="text-xs sm:text-sm font-normal text-gray-700">（共 6 題，請寫出算式與單位）</span>
+      </div>
+
+      <!-- 應用題容器（動態生成） -->
+      <div id="questions-container" class="space-y-2">
+        <!-- 題目將由 JavaScript 渲染於此 -->
+      </div>
+    </div>
+  </main>
+
+  <script>
+    /**
+     * 國小二年級數學「兩步驟雙比較型應用題」生成器
+     * 核心結構：三個對象 (A, B, C) + 兩個連續比較關係
+     * 範例：「牛奶 15 元，牛奶比紅茶貴 3 元，紅茶比綠茶便宜 4 元，綠茶多少元？」
+     * 完整涵蓋六大比較詞：【多】、【少】、【貴】、【便宜】、【重】、【輕】
+     * 所有題目數字（已知數、中間數 B、最終答案 C、兩個差值）嚴格控制在 1 ~ 99 之間
+     */
+
+    const ALL_SIX_KEYWORDS = ['多', '少', '貴', '便宜', '重', '輕'];
+
+    // 豐富的生活情境庫：每個情境包含三個同類對象 (A, B, C) 與自然語句模板
+    const DOUBLE_SCENARIOS = {
+      // 1. 價錢類（比較詞：貴 / 便宜，單位：元）
+      price: [
+        {
+          items: ['牛奶', '紅茶', '綠茶'],
+          unit: '元',
+          minVal: 12, maxVal: 65, minDiff: 3, maxDiff: 18,
+          intro: (a, val) => `${a} ${val} 元`,
+          ask: (c) => `${c}多少元？`
+        },
+        {
+          items: ['珍珠奶茶', '冬瓜茶', '檸檬汁'],
+          unit: '元',
+          minVal: 20, maxVal: 75, minDiff: 5, maxDiff: 20,
+          intro: (a, val) => `${a}一杯 ${val} 元`,
+          ask: (c) => `${c}一杯多少錢？`
+        },
+        {
+          items: ['彩虹筆', '自動鉛筆', '橡皮擦'],
+          unit: '元',
+          minVal: 15, maxVal: 68, minDiff: 4, maxDiff: 18,
+          intro: (a, val) => `${a}一枝 ${val} 元`,
+          ask: (c) => `${c}一個多少元？`
+        },
+        {
+          items: ['筆記本', '墊板', '直尺'],
+          unit: '元',
+          minVal: 14, maxVal: 60, minDiff: 3, maxDiff: 15,
+          intro: (a, val) => `${a}一本 ${val} 元`,
+          ask: (c) => `${c}一把多少元？`
+        },
+        {
+          items: ['草莓蛋糕', '巧克力麵包', '菠蘿麵包'],
+          unit: '元',
+          minVal: 22, maxVal: 80, minDiff: 5, maxDiff: 22,
+          intro: (a, val) => `${a}一個 ${val} 元`,
+          ask: (c) => `${c}一個多少錢？`
+        },
+        {
+          items: ['三明治', '蛋塔', '甜甜圈'],
+          unit: '元',
+          minVal: 18, maxVal: 65, minDiff: 4, maxDiff: 16,
+          intro: (a, val) => `${a}一個 ${val} 元`,
+          ask: (c) => `${c}一個多少元？`
+        },
+        {
+          items: ['漢堡', '蛋餅', '飯糰'],
+          unit: '元',
+          minVal: 25, maxVal: 75, minDiff: 5, maxDiff: 20,
+          intro: (a, val) => `${a}一份 ${val} 元`,
+          ask: (c) => `${c}一個多少錢？`
+        },
+        {
+          items: ['蘿蔔糕', '蔥抓餅', '果醬吐司'],
+          unit: '元',
+          minVal: 18, maxVal: 65, minDiff: 4, maxDiff: 16,
+          intro: (a, val) => `${a}一份 ${val} 元`,
+          ask: (c) => `${c}一份多少元？`
+        }
+      ],
+
+      // 2. 數量類（比較詞：多 / 少，單位：張、顆、本、塊）
+      quantity: [
+        {
+          items: ['小明', '小華', '小美'],
+          unit: '張',
+          minVal: 15, maxVal: 68, minDiff: 4, maxDiff: 18,
+          intro: (a, val) => `${a}有 ${val} 張貼紙`,
+          ask: (c) => `${c}有幾張貼紙？`
+        },
+        {
+          items: ['小宇', '小杰', '小豪'],
+          unit: '張',
+          minVal: 18, maxVal: 72, minDiff: 5, maxDiff: 20,
+          intro: (a, val) => `${a}收集了 ${val} 張遊戲卡`,
+          ask: (c) => `${c}有幾張遊戲卡？`
+        },
+        {
+          items: ['蘋果', '橘子', '水梨'],
+          unit: '顆',
+          minVal: 14, maxVal: 65, minDiff: 3, maxDiff: 16,
+          intro: (a, val) => `籃子裡有 ${val} 顆${a}`,
+          ask: (c) => `${c}有幾顆？`
+        },
+        {
+          items: ['草莓糖', '檸檬糖', '葡萄糖'],
+          unit: '顆',
+          minVal: 20, maxVal: 75, minDiff: 5, maxDiff: 20,
+          intro: (a, val) => `罐子裡有 ${val} 顆${a}`,
+          ask: (c) => `${c}有幾顆？`
+        },
+        {
+          items: ['故事書', '漫畫書', '百科全書'],
+          unit: '本',
+          minVal: 16, maxVal: 68, minDiff: 4, maxDiff: 18,
+          intro: (a, val) => `圖書角有 ${val} 本${a}`,
+          ask: (c) => `${c}有幾本？`
+        },
+        {
+          items: ['哥哥', '弟弟', '妹妹'],
+          unit: '塊',
+          minVal: 22, maxVal: 78, minDiff: 5, maxDiff: 22,
+          intro: (a, val) => `${a}有 ${val} 塊積木`,
+          ask: (c) => `${c}有幾塊積木？`
+        },
+        {
+          items: ['小琪', '小涵', '小文'],
+          unit: '顆',
+          minVal: 15, maxVal: 66, minDiff: 4, maxDiff: 16,
+          intro: (a, val) => `${a}有 ${val} 顆彈珠`,
+          ask: (c) => `${c}有幾顆彈珠？`
+        }
+      ],
+
+      // 3. 重量類（比較詞：重 / 輕，單位：公斤）
+      weight: [
+        {
+          items: ['小豬', '小羊', '小狗'],
+          unit: '公斤',
+          minVal: 14, maxVal: 55, minDiff: 3, maxDiff: 15,
+          intro: (a, val) => `${a}重 ${val} 公斤`,
+          ask: (c) => `${c}重幾公斤？`
+        },
+        {
+          items: ['大西瓜', '哈密瓜', '大南瓜'],
+          unit: '公斤',
+          minVal: 6, maxVal: 26, minDiff: 2, maxDiff: 8,
+          intro: (a, val) => `${a}重 ${val} 公斤`,
+          ask: (c) => `${c}重幾公斤？`
+        },
+        {
+          items: ['白米', '麵粉', '紅豆'],
+          unit: '公斤',
+          minVal: 12, maxVal: 48, minDiff: 3, maxDiff: 14,
+          intro: (a, val) => `一袋${a}重 ${val} 公斤`,
+          ask: (c) => `一袋${c}重幾公斤？`
+        },
+        {
+          items: ['大書包', '手提袋', '運動包'],
+          unit: '公斤',
+          minVal: 5, maxVal: 22, minDiff: 2, maxDiff: 7,
+          intro: (a, val) => `${a}重 ${val} 公斤`,
+          ask: (c) => `${c}重幾公斤？`
+        }
+      ]
+    };
+
+    const CATEGORY_KEYWORDS = {
+      price: ['貴', '便宜'],
+      quantity: ['多', '少'],
+      weight: ['重', '輕']
+    };
+
+    // 全域狀態
+    let currentMultQuestions = [];
+    let currentQuestions = [];
+    let showAnswers = false;
+
+    function hasAdditionCarry(a, b) {
+      return (a % 10) + (b % 10) >= 10;
+    }
+
+    function hasSubtractionBorrow(a, b) {
+      return (a % 10) < (b % 10);
+    }
+
+    function randInt(min, max) {
+      return Math.floor(Math.random() * (max - min + 1)) + min;
+    }
+
+    function shuffleArray(array) {
+      const arr = [...array];
+      for (let i = arr.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+      }
+      return arr;
+    }
+
+    /**
+     * 建立平均分配的兩步驟關鍵字配對清單
+     * 每題有 2 個比較句（kw1, kw2），從同類別的兩個比較詞中抽取，確保全卷 6 個比較詞出現次數高度平均
+     */
+    function buildBalancedPairs(count, categoryFilter) {
+      const categories = categoryFilter === 'balanced_all'
+        ? ['price', 'quantity', 'weight']
+        : [categoryFilter];
+
+      // 依輪詢方式決定每題所屬類別
+      const shuffledCats = shuffleArray(categories);
+      const taskList = [];
+
+      // 記錄每個關鍵字已分配次數，確保在同類別內兩詞交替均衡
+      const kwCounts = { '多': 0, '少': 0, '貴': 0, '便宜': 0, '重': 0, '輕': 0 };
+
+      for (let i = 0; i < count; i++) {
+        const cat = shuffledCats[i % shuffledCats.length];
+        const [posKw, negKw] = CATEGORY_KEYWORDS[cat];
+
+        // 決定這題的兩個比較詞組合：可以是 (正, 負)、(負, 正)、(正, 正) 或 (負, 負)
+        // 優先平衡 posKw 與 negKw 的總使用量
+        let kw1, kw2;
+        if (kwCounts[posKw] < kwCounts[negKw]) {
+          kw1 = posKw;
+          kw2 = Math.random() < 0.75 ? negKw : posKw;
+        } else if (kwCounts[negKw] < kwCounts[posKw]) {
+          kw1 = negKw;
+          kw2 = Math.random() < 0.75 ? posKw : negKw;
+        } else {
+          // 數量相同時，優先出「一正一負」混合雙比較（如：貴＋便宜、多＋少），最貼近雙比較思考練習
+          if (Math.random() < 0.8) {
+            if (Math.random() < 0.5) { kw1 = posKw; kw2 = negKw; }
+            else { kw1 = negKw; kw2 = posKw; }
+          } else {
+            const same = Math.random() < 0.5 ? posKw : negKw;
+            kw1 = same;
+            kw2 = same;
+          }
+        }
+
+        kwCounts[kw1]++;
+        kwCounts[kw2]++;
+        taskList.push({ category: cat, kw1, kw2 });
+      }
+
+      return shuffleArray(taskList);
+    }
+
+    /**
+     * 根據單一步驟的已知值 (known)、差值 (diff)、比較詞 (kw) 與方向 (isReverse) 計算目標值與算式
+     * - 順向 (isReverse = false)：句型為「Target 比 Known [kw] diff」
+     * - 逆向 (isReverse = true)：句型為「Known 比 Target [kw] diff」
+     */
+    function resolveComparisonStep(knownVal, diff, kw, isReverse, knownName, targetName) {
+      const isPositiveWord = (kw === '多' || kw === '貴' || kw === '重');
+
+      // 決定實際運算符號
+      // 若為順向：「Target 比 Known 貴 diff」 => Target = Known + diff
+      // 若為逆向：「Known 比 Target 貴 diff」 => Target = Known - diff
+      let op = '+';
+      if (!isReverse) {
+        op = isPositiveWord ? '+' : '-';
+      } else {
+        op = isPositiveWord ? '-' : '+';
+      }
+
+      const targetVal = op === '+' ? (knownVal + diff) : (knownVal - diff);
+      const isCarryOrBorrow = op === '+'
+        ? hasAdditionCarry(knownVal, diff)
+        : hasSubtractionBorrow(knownVal, diff);
+
+      const clauseText = !isReverse
+        ? `${targetName}比${knownName}${kw} ${diff} `
+        : `${knownName}比${targetName}${kw} ${diff} `;
+
+      return {
+        op,
+        targetVal,
+        isCarryOrBorrow,
+        clauseText,
+        equation: `${knownVal} ${op} ${diff} = ${targetVal}`
+      };
+    }
+
+    /**
+     * 生成單一題「兩步驟雙比較應用題」
+     */
+    function generateDoubleComparisonQuestion(task, directionFilter, carryFilter) {
+      const { category, kw1, kw2 } = task;
+      const scenarioList = DOUBLE_SCENARIOS[category];
+
+      let attempts = 0;
+      const maxAttempts = 400;
+
+      while (attempts < maxAttempts) {
+        attempts++;
+        const s = scenarioList[randInt(0, scenarioList.length - 1)];
+        const [itemA, itemB, itemC] = s.items;
+
+        // 決定兩步驟各自的順向/逆向
+        let rev1 = false;
+        let rev2 = false;
+
+        if (directionFilter === 'forward_only') {
+          rev1 = false;
+          rev2 = false;
+        } else if (directionFilter === 'has_reverse') {
+          // 至少一步為逆向（包含「雙逆向」如：甲比乙貴，乙比丙便宜；或「一順一逆」）
+          const pattern = randInt(1, 3);
+          if (pattern === 1) { rev1 = true; rev2 = true; }
+          else if (pattern === 2) { rev1 = true; rev2 = false; }
+          else { rev1 = false; rev2 = true; }
+        } else {
+          // 全混合：約 35% 純順向、45% 一順一逆、20% 雙逆向
+          const r = Math.random();
+          if (r < 0.35) { rev1 = false; rev2 = false; }
+          else if (r < 0.80) {
+            if (Math.random() < 0.5) { rev1 = true; rev2 = false; }
+            else { rev1 = false; rev2 = true; }
+          } else {
+            rev1 = true;
+            rev2 = true;
+          }
+        }
+
+        const valA = randInt(s.minVal, s.maxVal);
+        const diff1 = randInt(s.minDiff, s.maxDiff);
+        const diff2 = randInt(s.minDiff, s.maxDiff);
+
+        // 第一步：由 A 求 B
+        const step1 = resolveComparisonStep(valA, diff1, kw1, rev1, itemA, itemB);
+        const valB = step1.targetVal;
+
+        // 檢查第一步中間值 B 是否嚴格在 1 ~ 99 之間
+        if (valB < 1 || valB > 99) continue;
+
+        // 第二步：由 B 求 C
+        const step2 = resolveComparisonStep(valB, diff2, kw2, rev2, itemB, itemC);
+        const valC = step2.targetVal;
+
+        // 檢查第二步最終答案 C 是否嚴格在 1 ~ 99 之間，且避免 C 與 A 相同造成題意無趣
+        if (valC < 1 || valC > 99 || valC === valA) continue;
+
+        // 檢查進位與退位篩選條件
+        const anyCarry = step1.isCarryOrBorrow || step2.isCarryOrBorrow;
+        if (carryFilter === 'no_carry' && anyCarry) continue;
+        if (carryFilter === 'with_carry' && !anyCarry) continue;
+
+        // 組合完整自然應用題敘述
+        const fullText = `${s.intro(itemA, valA)}，${step1.clauseText}${s.unit}，${step2.clauseText}${s.unit}，${s.ask(itemC)}`;
+
+        const dirTag = (!rev1 && !rev2)
+          ? '雙順向遞推'
+          : (rev1 && rev2) ? '雙逆向反推' : '順逆向混合';
+
+        return {
+          type: 'double',
+          text: fullText,
+          kw1,
+          kw2,
+          itemB,
+          itemC,
+          unit: s.unit,
+          step1Eq: `${itemB}：${step1.equation}（${s.unit}）`,
+          step2Eq: `${itemC}：${step2.equation}（${s.unit}）`,
+          answerText: `${valC} ${s.unit}`,
+          badgeLabel: `雙比較「${kw1}」＋「${kw2}」・${dirTag}`
+        };
+      }
+
+      // 保底題目（保證 100% 合法且符合該類別）
+      return createFallbackDoubleQuestion(category);
+    }
+
+    /**
+     * 生成單一題「九九乘法純數字橫式計算（個位數 × 個位數）」
+     */
+    function generatePureMultiplicationList(count, difficultyFilter) {
+      let minFactor = 2;
+      let maxFactor = 9;
+      if (difficultyFilter === 'no_carry') {
+        minFactor = 2;
+        maxFactor = 5;
+      } else if (difficultyFilter === 'with_carry') {
+        minFactor = 6;
+        maxFactor = 9;
+      }
+
+      // 建立所有合法個位數×個位數題庫（避免重複）
+      const pool = [];
+      for (let a = minFactor; a <= maxFactor; a++) {
+        for (let b = 2; b <= 9; b++) {
+          pool.push({ a, b, product: a * b });
+        }
+      }
+
+      const shuffled = shuffleArray(pool);
+      const result = [];
+      for (let i = 0; i < count; i++) {
+        const item = shuffled[i % shuffled.length];
+        result.push({
+          type: 'mult',
+          a: item.a,
+          b: item.b,
+          product: item.product
+        });
+      }
+      return result;
+    }
+
+    function createFallbackDoubleQuestion(category) {
+      if (category === 'price') {
+        return {
+          type: 'double',
+          text: '牛奶 15 元，牛奶比紅茶貴 3 元，紅茶比綠茶便宜 4 元，綠茶多少元？',
+          kw1: '貴', kw2: '便宜', itemB: '紅茶', itemC: '綠茶', unit: '元',
+          step1Eq: '紅茶：15 - 3 = 12（元）',
+          step2Eq: '綠茶：12 + 4 = 16（元）',
+          answerText: '16 元',
+          badgeLabel: '雙比較「貴」＋「便宜」・雙逆向反推'
+        };
+      } else if (category === 'quantity') {
+        return {
+          type: 'double',
+          text: '小明有 24 張貼紙，小華比小明多 5 張，小美比小華少 8 張，小美有幾張貼紙？',
+          kw1: '多', kw2: '少', itemB: '小華', itemC: '小美', unit: '張',
+          step1Eq: '小華：24 + 5 = 29（張）',
+          step2Eq: '小美：29 - 8 = 21（張）',
+          answerText: '21 張',
+          badgeLabel: '雙比較「多」＋「少」・雙順向遞推'
+        };
+      } else {
+        return {
+          type: 'double',
+          text: '小豬重 25 公斤，小豬比小羊重 6 公斤，小狗比小羊輕 5 公斤，小狗重幾公斤？',
+          kw1: '重', kw2: '輕', itemB: '小羊', itemC: '小狗', unit: '公斤',
+          step1Eq: '小羊：25 - 6 = 19（公斤）',
+          step2Eq: '小狗：19 - 5 = 14（公斤）',
+          answerText: '14 公斤',
+          badgeLabel: '雙比較「重」＋「輕」・順逆向混合'
+        };
+      }
+    }
+
+    /**
+     * 生成整份考卷題目，並更新統計分布條
+     */
+    function generateExam() {
+      const examMode = document.getElementById('select-exam-mode').value;
+      const count = parseInt(document.getElementById('select-count').value, 10) || 16;
+      const categoryFilter = document.getElementById('select-category').value;
+      const directionFilter = document.getElementById('select-direction').value;
+      const carryFilter = document.getElementById('select-carry').value;
+
+      // 決定九九乘法橫式題數與雙比較應用題題數
+      let multCount = 0;
+      let doubleCount = 0;
+
+      if (examMode === 'mult_only') {
+        multCount = count;
+        doubleCount = 0;
+      } else if (examMode === 'double_comp') {
+        multCount = 0;
+        doubleCount = Math.min(count, 16);
+      } else {
+        // 混合模式：約 60% 為九九乘法橫式（適合單頁快速計算），40% 為兩步驟雙比較應用題
+        multCount = Math.ceil(count * 0.625);
+        doubleCount = count - multCount;
+      }
+
+      // 1. 生成九九乘法純數字橫式題
+      currentMultQuestions = generatePureMultiplicationList(multCount, carryFilter);
+
+      // 2. 生成兩步驟雙比較應用題
+      const tasks = buildBalancedPairs(doubleCount, categoryFilter);
+      const generated = [];
+      const usedTexts = new Set();
+
+      for (let i = 0; i < tasks.length; i++) {
+        const task = tasks[i];
+        let q = generateDoubleComparisonQuestion(task, directionFilter, carryFilter);
+
+        let retry = 0;
+        while (usedTexts.has(q.text) && retry < 15) {
+          retry++;
+          q = generateDoubleComparisonQuestion(task, directionFilter, carryFilter);
+        }
+
+        usedTexts.add(q.text);
+        generated.push(q);
+      }
+
+      currentQuestions = shuffleArray(generated);
+
+      updatePointsHint(multCount, doubleCount, examMode);
+      updateDistributionBar(multCount);
+      renderQuestions();
+    }
+
+    /**
+     * 更新螢幕上的「題型與六大比較詞分布統計徽章」
+     */
+    function updateDistributionBar(multCount = 0) {
+      const bar = document.getElementById('distribution-bar');
+      const counts = { '多': 0, '少': 0, '貴': 0, '便宜': 0, '重': 0, '輕': 0 };
+
+      currentQuestions.forEach(q => {
+        if (counts[q.kw1] !== undefined) counts[q.kw1]++;
+        if (counts[q.kw2] !== undefined) counts[q.kw2]++;
+      });
+
+      const badgeStyles = {
+        '多': 'bg-blue-50 text-blue-700 border-blue-200',
+        '少': 'bg-indigo-50 text-indigo-700 border-indigo-200',
+        '貴': 'bg-amber-50 text-amber-700 border-amber-200',
+        '便宜': 'bg-emerald-50 text-emerald-700 border-emerald-200',
+        '重': 'bg-rose-50 text-rose-700 border-rose-200',
+        '輕': 'bg-teal-50 text-teal-700 border-teal-200'
+      };
+
+      const multBadge = `<span class="px-2 py-0.5 rounded-md border font-bold bg-purple-50 text-purple-700 border-purple-200 ${multCount === 0 ? 'opacity-40' : ''}">九九乘法橫式 ${multCount} 題</span>`;
+
+      const badgesHtml = ALL_SIX_KEYWORDS.map(kw => {
+        const c = counts[kw];
+        const opacityClass = c === 0 ? 'opacity-40' : '';
+        return `<span class="px-2 py-0.5 rounded-md border font-medium ${badgeStyles[kw]} ${opacityClass}">「${kw}」${c} 次</span>`;
+      }).join('');
+
+      bar.innerHTML = `<span class="font-bold text-slate-700 mr-1">本卷題型分布：</span>${multBadge}${badgesHtml}`;
+    }
+
+    function updatePointsHint(multCount, doubleCount, examMode) {
+      const multSection = document.getElementById('mult-section');
+      const appSection = document.getElementById('app-section');
+      const multHeading = document.getElementById('mult-heading');
+      const multHint = document.getElementById('mult-points-hint');
+      const headingEl = document.getElementById('section-heading');
+      const hintEl = document.getElementById('points-hint');
+
+      if (multCount > 0) {
+        multSection.classList.remove('hidden');
+        multHeading.textContent = '一、算算看（九九乘法）：';
+        multHint.textContent = `（共 ${multCount} 題）`;
+      } else {
+        multSection.classList.add('hidden');
+      }
+
+      if (doubleCount > 0) {
+        appSection.classList.remove('hidden');
+        headingEl.textContent = multCount > 0
+          ? '二、把兩步驟的做法和答案記下來：'
+          : '一、把兩步驟的做法和答案記下來：';
+        hintEl.textContent = `（共 ${doubleCount} 題，請寫出算式和單位）`;
+      } else {
+        appSection.classList.add('hidden');
+      }
+    }
+
+    /**
+     * 建構純淨獨立的 A4 列印版 HTML 字串（包含第一大題九九乘法橫式與第二大題雙比較應用題）
+     */
+    function buildStandalonePrintHtml(autoTriggerPrint = true) {
+      const titleText = document.getElementById('exam-title').innerText.trim() || '國小二年級數學練習卷 — 九九乘法與雙比較應用題';
+      const multCount = currentMultQuestions.length;
+      const count = currentQuestions.length;
+
+      let spacingPx = '7px';
+      let workHeightPx = '48px';
+      let cardPadPx = '6px 10px';
+      let qFontPx = '15.5px';
+
+      if (count <= 6 && multCount === 0) {
+        spacingPx = '12px';
+        workHeightPx = '74px';
+        cardPadPx = '9px 13px';
+        qFontPx = '17.5px';
+      } else if (count <= 6) {
+        spacingPx = '7px';
+        workHeightPx = '50px';
+        cardPadPx = '6px 10px';
+        qFontPx = '16px';
+      } else {
+        spacingPx = '6px';
+        workHeightPx = '44px';
+        cardPadPx = '5px 10px';
+        qFontPx = '15px';
+      }
+
+      const multSectionHtml = multCount > 0 ? `
+        <div class="section-title">
+          <span>一、算算看（九九乘法）：</span>
+          <span class="section-hint">（共 ${multCount} 題）</span>
+        </div>
+        <div class="mult-grid">
+          ${currentMultQuestions.map((m, idx) => `
+            <div class="mult-item">
+              <span class="m-num">(${idx + 1})</span>
+              <span class="m-expr">${m.a} × ${m.b} ＝ <span class="m-blank ${showAnswers ? 'ans-red' : ''}">${showAnswers ? m.product : '&nbsp;'}</span></span>
+            </div>
+          `).join('')}
+        </div>
+      ` : '';
+
+      const appTitlePrefix = multCount > 0 ? '二、把兩步驟的做法和答案記下來：' : '一、把兩步驟的做法和答案記下來：';
+
+      const questionsHtml = count > 0 ? `
+        <div class="section-title" style="margin-top: ${multCount > 0 ? '12px' : '0'};">
+          <span>${appTitlePrefix}</span>
+          <span class="section-hint">（共 ${count} 題，請寫出算式和單位）</span>
+        </div>
+        <div class="questions">
+          ${currentQuestions.map((q, index) => {
+            const num = index + 1;
+            return `
+              <div class="question-item" style="padding: ${cardPadPx};">
+                <div class="q-header" style="font-size: ${qFontPx};">
+                  <span class="q-num">(${num})</span>
+                  <span class="q-text">${q.text}</span>
+                </div>
+                <div class="q-work" style="min-height: ${workHeightPx};">
+                  <div class="q-eq-box">
+                    <strong>算式：</strong>
+                    ${showAnswers ? `
+                      <div class="ans-steps">
+                        <span>① ${q.step1Eq}</span>
+                        <span style="margin-left: 14px;">② ${q.step2Eq}</span>
+                      </div>
+                    ` : ''}
+                  </div>
+                  <div class="q-ans">
+                    答：（ <span class="ans-blank ${showAnswers ? 'ans-red' : ''}">${showAnswers ? q.answerText : '&nbsp;'}</span> ）
+                  </div>
+                </div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      ` : '';
+
+      return `<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <title>${titleText}${showAnswers ? '（解答卷）' : ''}</title>
+  <style>
+    @page { size: A4 portrait; margin: 9mm 12mm; }
+    * { box-sizing: border-box; }
+    body {
+      font-family: "BiauKai", "DFKai-SB", "標楷體", "Noto Serif TC", "Microsoft JhengHei", serif;
+      color: #000;
+      background: #f1f5f9;
+      margin: 0;
+      padding: 0;
+    }
+    .toolbar {
+      background: #1e293b;
+      color: #fff;
+      padding: 12px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-family: "Microsoft JhengHei", sans-serif;
+      font-size: 14px;
+    }
+    .toolbar button {
+      background: #f59e0b;
+      color: #fff;
+      border: none;
+      padding: 8px 18px;
+      border-radius: 8px;
+      font-weight: bold;
+      font-size: 14px;
+      cursor: pointer;
+    }
+    .toolbar button:hover { background: #d97706; }
+    .sheet {
+      width: 210mm;
+      min-height: 297mm;
+      margin: 16px auto;
+      background: #fff;
+      padding: 10mm 13mm;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.12);
+    }
+    .header {
+      border-bottom: 2px solid #000;
+      padding-bottom: 7px;
+      margin-bottom: 10px;
+    }
+    .title-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+    }
+    h1 {
+      font-size: 22px;
+      margin: 0;
+      letter-spacing: 1px;
+      text-align: center;
+    }
+    .stamp {
+      border: 2px solid #dc2626;
+      color: #dc2626;
+      font-weight: bold;
+      padding: 1px 7px;
+      border-radius: 6px;
+      font-size: 14px;
+    }
+    .info-row {
+      margin-top: 9px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      font-size: 15.5px;
+      gap: 6px;
+    }
+    .line {
+      display: inline-block;
+      border-bottom: 1px solid #000;
+      min-width: 38px;
+      text-align: center;
+    }
+    .line-name { min-width: 84px; }
+    .line-sign { min-width: 74px; }
+    .section-title {
+      font-size: 16.5px;
+      font-weight: bold;
+      margin-bottom: 7px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .section-hint { font-size: 13.5px; font-weight: normal; color: #333; }
+    .mult-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px 12px;
+      border: 1px solid #94a3b8;
+      border-radius: 6px;
+      padding: 8px 10px;
+      font-family: "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+    }
+    .mult-item {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 16px;
+      font-weight: 500;
+    }
+    .m-num { font-size: 12px; color: #64748b; }
+    .m-blank {
+      display: inline-block;
+      min-width: 34px;
+      border-bottom: 1.5px solid #000;
+      text-align: center;
+      font-weight: bold;
+    }
+    .questions { display: flex; flex-direction: column; gap: ${spacingPx}; }
+    .question-item {
+      border: 1px solid #94a3b8;
+      border-radius: 6px;
+      page-break-inside: avoid;
+      break-inside: avoid;
+    }
+    .q-header {
+      display: flex;
+      align-items: flex-start;
+      gap: 6px;
+      line-height: 1.4;
+      font-weight: 500;
+    }
+    .q-num { font-weight: bold; white-space: nowrap; }
+    .q-work {
+      margin-top: 4px;
+      padding-left: 28px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .q-eq-box {
+      display: flex;
+      align-items: flex-start;
+      gap: 6px;
+      font-size: 15.5px;
+    }
+    .ans-steps {
+      color: #dc2626;
+      font-weight: bold;
+      font-size: 16px;
+      line-height: 1.45;
+    }
+    .q-ans {
+      align-self: flex-end;
+      font-size: 16px;
+      font-weight: bold;
+    }
+    .ans-blank {
+      display: inline-block;
+      min-width: 68px;
+      text-align: center;
+    }
+    .ans-red {
+      color: #dc2626;
+      font-weight: bold;
+    }
+    @media print {
+      .toolbar { display: none !important; }
+      body { background: #fff !important; }
+      .sheet {
+        width: 100% !important;
+        min-height: auto !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        box-shadow: none !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="toolbar">
+    <span>📄 獨立列印預覽模式（若未自動跳出列印視窗，請按右側按鈕或 Ctrl+P）</span>
+    <button onclick="window.print()">🖨️ 立即列印考卷</button>
+  </div>
+  <div class="sheet">
+    <div class="header">
+      <div class="title-row">
+        <h1>${titleText}</h1>
+        ${showAnswers ? '<span class="stamp">解答卷</span>' : ''}
+      </div>
+      <div class="info-row">
+        <div>二年 <span class="line">&nbsp;</span> 班</div>
+        <div>座號：<span class="line">&nbsp;</span></div>
+        <div>姓名：<span class="line line-name">&nbsp;</span></div>
+        <div>家長簽名：<span class="line line-sign">&nbsp;</span></div>
+        <div>得分：<span class="line">&nbsp;</span></div>
+      </div>
+    </div>
+    ${multSectionHtml}
+    ${questionsHtml}
+  </div>
+  ${autoTriggerPrint ? '<script>window.onload = function() { setTimeout(function() { window.focus(); window.print(); }, 250); };<\/script>' : ''}
+</body>
+</html>`;
+    }
+
+    function handleDirectPrint() {
+      const banner = document.getElementById('print-fallback-banner');
+      if (banner) banner.classList.remove('hidden');
+      try {
+        window.focus();
+        window.print();
+      } catch (err) {
+        openPrintInNewTab();
+      }
+    }
+
+    function openPrintInNewTab() {
+      const htmlContent = buildStandalonePrintHtml(true);
+      try {
+        const blob = new Blob([htmlContent], { type: 'text/html;charset=utf-8' });
+        const blobUrl = URL.createObjectURL(blob);
+        const printWin = window.open(blobUrl, '_blank');
+        if (!printWin) {
+          const fallbackWin = window.open('', '_blank');
+          if (fallbackWin) {
+            fallbackWin.document.open();
+            fallbackWin.document.write(htmlContent);
+            fallbackWin.document.close();
+          } else {
+            downloadStandaloneHtml();
+          }
+        }
+      } catch (e) {
+        downloadStandaloneHtml();
+      }
+    }
+
+    function downloadStandaloneHtml() {
+      const htmlContent = buildStandalonePrintHtml(false);
+      const blob = new Blob([htmlContent], { type: 'text/html;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      const suffix = showAnswers ? '_解答卷' : '_練習卷';
+      a.href = url;
+      a.download = `國小二年級數學雙比較型應用題${suffix}.html`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    function renderQuestions() {
+      // 1. 渲染第一大題：九九乘法純數字橫式
+      const multContainer = document.getElementById('mult-container');
+      const multCount = currentMultQuestions.length;
+
+      if (multCount > 0) {
+        const colsClass = multCount <= 6
+          ? 'grid grid-cols-2 sm:grid-cols-3 gap-x-6 gap-y-2.5'
+          : 'grid grid-cols-2 sm:grid-cols-4 gap-x-4 gap-y-2';
+        multContainer.className = `${colsClass} bg-slate-50/40 p-2.5 rounded-lg border border-slate-300 font-sans`;
+
+        multContainer.innerHTML = currentMultQuestions.map((m, idx) => `
+          <div class="flex items-center gap-1.5 text-[16px] sm:text-[17px] font-medium">
+            <span class="text-xs text-slate-400 w-6 text-right">(${idx + 1})</span>
+            <span>${m.a} × ${m.b} ＝</span>
+            <span class="inline-block min-w-[38px] border-b-2 border-slate-700 text-center font-bold leading-tight ${showAnswers ? 'text-red-600' : 'text-transparent select-none'}">
+              ${showAnswers ? m.product : '&nbsp;'}
+            </span>
+          </div>
+        `).join('');
+      }
+
+      // 2. 渲染第二大題：兩步驟雙比較應用題
+      const container = document.getElementById('questions-container');
+      const count = currentQuestions.length;
+
+      let spacingClass = 'space-y-2';
+      let workAreaHeight = 'min-h-[54px]';
+      let cardPaddingClass = 'px-3.5 py-2';
+      let textSizeClass = 'text-[16px] sm:text-[17px]';
+
+      if (count <= 6 && multCount === 0) {
+        spacingClass = 'space-y-3';
+        workAreaHeight = 'min-h-[78px]';
+        cardPaddingClass = 'px-4 py-2.5';
+        textSizeClass = 'text-[17.5px] sm:text-[18.5px]';
+      } else if (count <= 6) {
+        spacingClass = 'space-y-1.5';
+        workAreaHeight = 'min-h-[50px]';
+        cardPaddingClass = 'px-3 py-1.5';
+        textSizeClass = 'text-[16px] sm:text-[16.5px]';
+      } else {
+        spacingClass = 'space-y-1.5';
+        workAreaHeight = 'min-h-[44px]';
+        cardPaddingClass = 'px-3 py-1.5';
+        textSizeClass = 'text-[15.5px] sm:text-[16px]';
+      }
+
+      container.className = spacingClass;
+
+      container.innerHTML = currentQuestions.map((q, index) => {
+        const num = index + 1;
+        return `
+          <div class="question-item border border-slate-300 rounded-lg ${cardPaddingClass} bg-white">
+            <div class="flex items-start gap-2 ${textSizeClass} leading-snug font-medium text-black">
+              <span class="font-bold whitespace-nowrap">(${num})</span>
+              <div class="flex-1">
+                <span>${q.text}</span>
+                ${showAnswers ? `<span class="no-print ml-2 inline-block text-xs font-sans px-2 py-0.5 rounded border bg-amber-50 text-amber-800 border-amber-200 align-middle">${q.badgeLabel}</span>` : ''}
+              </div>
+            </div>
+
+            <div class="mt-1 pl-7 flex flex-col justify-between ${workAreaHeight}">
+              <div class="flex items-start gap-2 text-[15.5px] text-slate-800">
+                <span class="font-bold whitespace-nowrap">算式：</span>
+                ${showAnswers ? `
+                  <div class="text-red-600 font-bold tracking-wide text-[16px] sm:text-[17px] leading-snug flex flex-wrap gap-x-4">
+                    <span>① ${q.step1Eq}</span>
+                    <span>② ${q.step2Eq}</span>
+                  </div>
+                ` : `<span class="text-transparent select-none">作答空白區</span>`}
+              </div>
+
+              <div class="self-end text-[16px] sm:text-[17px] font-bold text-black">
+                答：（
+                <span class="inline-block min-w-[74px] text-center ${showAnswers ? 'text-red-600' : 'text-transparent'}">
+                  ${showAnswers ? q.answerText : '&nbsp;'}
+                </span>
+                ）
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function toggleAnswers() {
+      showAnswers = !showAnswers;
+      const btnText = document.getElementById('text-toggle-answer');
+      const btnToggle = document.getElementById('btn-toggle-answer');
+      const stamp = document.getElementById('answer-sheet-stamp');
+      const statusBadge = document.getElementById('status-badge');
+
+      if (showAnswers) {
+        btnText.textContent = '隱藏解答';
+        btnToggle.classList.remove('bg-emerald-50', 'text-emerald-700', 'border-emerald-200');
+        btnToggle.classList.add('bg-red-50', 'text-red-700', 'border-red-200');
+        stamp.classList.remove('hidden');
+        statusBadge.textContent = '目前模式：家長對答案 / 解答卷';
+        statusBadge.className = 'px-2.5 py-0.5 rounded-full bg-red-100 text-red-800 font-medium';
+      } else {
+        btnText.textContent = '顯示解答';
+        btnToggle.classList.remove('bg-red-50', 'text-red-700', 'border-red-200');
+        btnToggle.classList.add('bg-emerald-50', 'text-emerald-700', 'border-emerald-200');
+        stamp.classList.add('hidden');
+        statusBadge.textContent = '目前模式：學生作答卷';
+        statusBadge.className = 'px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 font-medium';
+      }
+
+      renderQuestions();
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      document.getElementById('btn-generate').addEventListener('click', generateExam);
+      document.getElementById('btn-toggle-answer').addEventListener('click', toggleAnswers);
+      document.getElementById('btn-print-newtab').addEventListener('click', openPrintInNewTab);
+      document.getElementById('btn-banner-newtab').addEventListener('click', openPrintInNewTab);
+      document.getElementById('btn-download-html').addEventListener('click', downloadStandaloneHtml);
+      document.getElementById('btn-print').addEventListener('click', handleDirectPrint);
+
+      document.getElementById('select-exam-mode').addEventListener('change', generateExam);
+      document.getElementById('select-count').addEventListener('change', generateExam);
+      document.getElementById('select-category').addEventListener('change', generateExam);
+      document.getElementById('select-direction').addEventListener('change', generateExam);
+      document.getElementById('select-carry').addEventListener('change', generateExam);
+
+      generateExam();
+    });
+  </script>
+</body>
+</html>
