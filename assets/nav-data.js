@@ -4,5 +4,20 @@ window.EDU_PAGES = [
     "path": "/",
     "title": "首頁",
     "category": "其他"
+  },
+  {
+    "path": "/math/g1-add-sub-20",
+    "title": "20 以下加減法",
+    "category": "一年級數學"
+  },
+  {
+    "path": "/math/g2-times-compare",
+    "title": "九九乘法＋比較應用題",
+    "category": "二年級數學"
+  },
+  {
+    "path": "/math/g2-clock",
+    "title": "國小認識時鐘與時間考卷生成器 — 傳統指針鐘 A4 列印版",
+    "category": "數學"
   }
 ];

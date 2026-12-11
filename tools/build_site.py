@@ -60,10 +60,63 @@ def url_path(rel):
         return "/"
     if rel.name == "index.html":
         return "/" + rel.parent.as_posix() + "/"
-    return "/" + p
+    # Cloudflare 會把 /xxx.html 自動轉址到 /xxx，所以網址一律不帶 .html
+    return "/" + p[:-len(".html")]
 
 
-pages = []
+# ---------- 自動補齊每個網頁需要的 meta 與 script ----------
+FOLDER_CATEGORY = {"math": "數學"}   # 資料夾 → 預設分類（可自行增加，例如 "chinese": "國語"）
+NAV_SCRIPTS = ('<script src="/assets/nav-data.js" defer></script>\n'
+               '<script src="/assets/nav.js" defer></script>\n')
+
+
+def guess_category(rel, title):
+    base = FOLDER_CATEGORY.get(rel.parts[0], "其他") if len(rel.parts) > 1 else "其他"
+    m = re.search(r"([一二三四五六])年級", title)
+    return f"{m.group(1)}年級{base}" if m and base != "其他" else base
+
+
+def prepare_page(f, rel, html, next_order):
+    """回傳 (新 html, 做了哪些修改, 是否用掉一個排序號碼)"""
+    nl = "\r\n" if "\r\n" in html else "\n"
+    changes, used_order = [], False
+    title = get_title(html, rel.stem)
+    add = []
+    if get_meta(html, "description") is None:
+        add.append(f'<meta name="description" content="{h(title)}">')
+        changes.append("description（暫用標題，建議改成一句介紹）")
+    if get_meta(html, "edu:category") is None:
+        cat = guess_category(rel, title)
+        add.append(f'<meta name="edu:category" content="{h(cat)}">')
+        changes.append(f"分類：{cat}")
+    if get_meta(html, "edu:order") is None:
+        add.append(f'<meta name="edu:order" content="{next_order}">')
+        changes.append(f"排序：{next_order}")
+        used_order = True
+
+    canonical = f'<link rel="canonical" href="{SITE}{quote(url_path(rel))}">'
+    m = re.search(r"<link\b[^>]*rel\s*=\s*[\"']canonical[\"'][^>]*>", html, re.I)
+    if m is None:
+        add.append(canonical)
+        changes.append("canonical")
+    elif m.group(0) != canonical:
+        html = html[:m.start()] + canonical + html[m.end():]
+        changes.append("canonical 已更正")
+
+    if add:
+        t = re.search(r"</title>", html, re.I)          # 第一個 </title> 才是 <head> 裡的
+        pos = t.end() if t else html.lower().find("<head>") + len("<head>")
+        html = html[:pos] + nl + nl.join("  " + a for a in add) + html[pos:]
+
+    if "/assets/nav.js" not in html:
+        i = html.lower().rfind("</body>")              # 最後一個 </body> 才是真的（前面可能在 JS 字串裡）
+        if i != -1:
+            html = html[:i] + NAV_SCRIPTS.replace("\n", nl) + html[i:]
+            changes.append("選單 script")
+    return html, changes, used_order
+
+
+files = []
 for f in sorted(ROOT.rglob("*.html")):
     rel = f.relative_to(ROOT)
     if rel.name in SKIP_FILES or any(part in SKIP_DIRS for part in rel.parts[:-1]):
@@ -71,6 +124,20 @@ for f in sorted(ROOT.rglob("*.html")):
     html = f.read_text(encoding="utf-8", errors="ignore")
     if "noindex" in (get_meta(html, "robots") or "").lower():
         continue
+    files.append((f, rel, html))
+
+orders = [int(o) for _, _, x in files if (o := get_meta(x, "edu:order")) and o.lstrip("-").isdigit()]
+next_order = (max(orders) // 10 + 1) * 10 if orders else 10
+
+pages = []
+for f, rel, html in files:
+    if rel.as_posix() != "index.html":
+        html, changes, used = prepare_page(f, rel, html, next_order)
+        if changes:
+            f.write_text(html, encoding="utf-8", newline="")
+            print(f"已自動補上 {rel.as_posix()}：" + "、".join(changes))
+        if used:
+            next_order += 10
     order = get_meta(html, "edu:order")
     pages.append({
         "path": url_path(rel),
