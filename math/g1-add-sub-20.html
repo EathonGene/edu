@@ -1,0 +1,878 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>20以下加減法橫式練習卷生成器 — A4 可列印版</title>
+  <!-- 載入 Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- 載入清晰易讀的繁體中文與等寬數字字型 -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@600;700&display=swap" rel="stylesheet">
+
+  <style>
+    /* 基礎字體與等寬數字設定，讓直行橫式對齊整齊、孩童易於辨識 */
+    .exam-font {
+      font-family: "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+      font-variant-numeric: tabular-nums;
+    }
+    .ui-font {
+      font-family: "Noto Sans TC", -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+
+    /* 螢幕瀏覽模擬 A4 紙張效果 */
+    @media screen {
+      body {
+        background-color: #f1f5f9;
+      }
+      .a4-sheet {
+        width: 210mm;
+        min-height: 297mm;
+        margin: 24px auto;
+        background: white;
+        box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
+        padding: 14mm 16mm;
+        border-radius: 4px;
+        transition: all 0.25s ease;
+      }
+      @media (max-width: 820px) {
+        .a4-sheet {
+          width: 96%;
+          min-height: auto;
+          padding: 16px;
+          margin: 12px auto;
+        }
+      }
+    }
+
+    /* 列印專用 A4 版面設定 */
+    @media print {
+      @page {
+        size: A4 portrait;
+        margin: 12mm;
+      }
+      body {
+        background: white !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+      .no-print {
+        display: none !important;
+      }
+      .a4-sheet {
+        width: 100% !important;
+        min-height: auto !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        box-shadow: none !important;
+        border: none !important;
+      }
+      .equation-card {
+        page-break-inside: avoid;
+        break-inside: avoid;
+      }
+    }
+
+    /* 可點擊編輯標題的提示樣式 */
+    [contenteditable="true"]:hover {
+      background-color: #fef9c3;
+      outline: 1px dashed #eab308;
+      border-radius: 4px;
+    }
+    [contenteditable="true"]:focus {
+      background-color: #fef08a;
+      outline: 2px solid #ca8a04;
+      border-radius: 4px;
+    }
+  </style>
+</head>
+<body class="ui-font text-slate-800 antialiased">
+
+  <!-- 頂部控制列（列印時自動隱藏） -->
+  <header class="no-print sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200 shadow-sm">
+    <div class="max-w-5xl mx-auto px-4 py-3.5">
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3 mb-3">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-sky-500 text-white flex items-center justify-center font-bold text-lg shadow-sm">
+            ＋－
+          </div>
+          <div>
+            <h1 class="text-base sm:text-lg font-bold text-slate-800 leading-tight">20以下加減法橫式練習卷生成器</h1>
+            <p class="text-xs text-slate-500">答案皆在 20 以下・基礎計算與括號填未知數・A4 單頁列印版</p>
+          </div>
+        </div>
+
+        <!-- 操作按鈕群 -->
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="btn-generate" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-sky-500 hover:bg-sky-600 active:bg-sky-700 text-white font-medium text-sm shadow-sm transition cursor-pointer">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+            重新出題
+          </button>
+
+          <button id="btn-toggle-answer" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 font-medium text-sm transition cursor-pointer">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+            <span id="text-toggle-answer">顯示解答</span>
+          </button>
+
+          <button id="btn-print-newtab" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white font-medium text-sm shadow-sm transition cursor-pointer" title="開啟無框架純淨列印分頁，保證順利列印">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
+            新分頁開啟列印
+          </button>
+
+          <button id="btn-download-html" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 font-medium text-sm transition cursor-pointer" title="下載為獨立考卷網頁檔，隨時離線開啟列印">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+            下載考卷檔 (.html)
+          </button>
+
+          <button id="btn-print" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white font-medium text-sm shadow-sm transition cursor-pointer">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
+            直接列印 (Ctrl+P)
+          </button>
+        </div>
+      </div>
+
+      <!-- 出題條件篩選器 -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 pt-2.5 border-t border-slate-100 text-sm">
+        <!-- 1. 運算類型 -->
+        <div class="flex items-center gap-1.5 bg-slate-50 px-3 py-1.5 rounded-xl border border-slate-200/80">
+          <label for="select-op" class="text-slate-600 font-medium whitespace-nowrap">運算：</label>
+          <select id="select-op" class="w-full bg-transparent font-semibold text-slate-800 focus:outline-none cursor-pointer">
+            <option value="mixed" selected>加減混合 (各半)</option>
+            <option value="add">純加法 (＋)</option>
+            <option value="sub">純減法 (－)</option>
+          </select>
+        </div>
+
+        <!-- 2. 數字範圍與難度 -->
+        <div class="flex items-center gap-1.5 bg-slate-50 px-3 py-1.5 rounded-xl border border-slate-200/80">
+          <label for="select-range" class="text-slate-600 font-medium whitespace-nowrap">範圍：</label>
+          <select id="select-range" class="w-full bg-transparent font-semibold text-slate-800 focus:outline-none cursor-pointer">
+            <option value="all20" selected>20以下全混合 (含進退位/十幾加減)</option>
+            <option value="within10">10以下數字加減 (答案可超過10，如 7+8=15)</option>
+            <option value="carry20">20以下進退位 (如 7+8、15-7)</option>
+            <option value="no_carry20">20以下不進退位 (如 13+4、18-5)</option>
+          </select>
+        </div>
+
+        <!-- 3. 題型呈現方式 -->
+        <div class="flex items-center gap-1.5 bg-slate-50 px-3 py-1.5 rounded-xl border border-slate-200/80">
+          <label for="select-format" class="text-slate-600 font-medium whitespace-nowrap">題型：</label>
+          <select id="select-format" class="w-full bg-transparent font-semibold text-slate-800 focus:outline-none cursor-pointer">
+            <option value="standard" selected>標準橫式 (5 + 3 = __)</option>
+            <option value="missing">括號填未知數 (5 + ( ) = 8)</option>
+            <option value="mixed_format">混合題型 (標準＋括號)</option>
+          </select>
+        </div>
+
+        <!-- 4. 題目數量 -->
+        <div class="flex items-center gap-1.5 bg-slate-50 px-3 py-1.5 rounded-xl border border-slate-200/80">
+          <label for="select-count" class="text-slate-600 font-medium whitespace-nowrap">題數：</label>
+          <select id="select-count" class="w-full bg-transparent font-semibold text-slate-800 focus:outline-none cursor-pointer">
+            <option value="20">20 題 (超大字體)</option>
+            <option value="30" selected>30 題 (標準推薦)</option>
+            <option value="40">40 題 (雙欄充實版)</option>
+            <option value="50">50 題 (進階練習)</option>
+            <option value="60">60 題 (三欄測驗卷)</option>
+          </select>
+        </div>
+
+        <!-- 5. 是否包含 0 -->
+        <div class="flex items-center gap-1.5 bg-slate-50 px-3 py-1.5 rounded-xl border border-slate-200/80">
+          <label for="select-zero" class="text-slate-600 font-medium whitespace-nowrap">數字 0：</label>
+          <select id="select-zero" class="w-full bg-transparent font-semibold text-slate-800 focus:outline-none cursor-pointer">
+            <option value="no_zero" selected>不含 0 (純 1～9)</option>
+            <option value="allow_zero">包含 0 (0～9)</option>
+          </select>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- 提示列與統計徽章（螢幕顯示，列印隱藏） -->
+  <div class="no-print max-w-4xl mx-auto mt-3 px-4 space-y-2 text-xs text-slate-600">
+    <!-- Toast 通知橫幅（當彈出視窗被阻擋並自動轉為下載時顯示） -->
+    <div id="toast-notification" class="hidden bg-amber-50 border border-amber-300 text-amber-900 px-3.5 py-2.5 rounded-xl flex items-center justify-between gap-2 shadow-sm">
+      <div class="flex items-center gap-2">
+        <span class="text-base leading-none">📥</span>
+        <span id="toast-message">瀏覽器阻擋了新分頁彈出視窗，已自動為您下載考卷檔案！請雙擊開啟下載的 HTML 檔即可列印。</span>
+      </div>
+      <button type="button" onclick="document.getElementById('toast-notification').classList.add('hidden')" class="text-amber-700 hover:text-amber-950 font-bold px-2 py-0.5 rounded cursor-pointer">✕</button>
+    </div>
+
+    <!-- 直接列印無反應時的安全引導橫幅 -->
+    <div id="print-fallback-banner" class="hidden bg-blue-50 border border-blue-200 text-blue-900 px-3.5 py-2.5 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-2 shadow-xs">
+      <div class="flex items-start sm:items-center gap-2">
+        <span class="text-base leading-none">🖨️</span>
+        <span><strong>若沒有跳出列印視窗：</strong>因預覽視窗安全限制，請點藍色<strong>「新分頁開啟列印」</strong>，或按鍵盤 <kbd class="px-1.5 py-0.5 bg-white border border-blue-300 rounded font-mono text-[11px]">Ctrl + P</kbd>（Mac 為 <kbd class="px-1.5 py-0.5 bg-white border border-blue-300 rounded font-mono text-[11px]">Cmd + P</kbd>）。</span>
+      </div>
+      <button id="btn-banner-newtab" type="button" class="self-end sm:self-center shrink-0 px-3 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-medium text-xs cursor-pointer">
+        立即在新分頁開啟
+      </button>
+    </div>
+
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <span>💡 點擊考卷標題可直接修改文字；系統已自動過濾重複題目並平均分配加法與減法。</span>
+      <div class="flex items-center gap-2">
+        <span id="badge-op-stats" class="px-2.5 py-0.5 rounded-full bg-sky-100 text-sky-800 font-medium">加法 15 題 / 減法 15 題</span>
+        <span id="status-badge" class="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 font-medium">學生作答卷</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- A4 考卷列印主體 -->
+  <main class="a4-sheet exam-font text-black">
+    <!-- 考卷標頭區 -->
+    <div class="border-b-2 border-black pb-3 mb-5">
+      <div class="flex items-center justify-center relative">
+        <h2 id="exam-title" contenteditable="true" spellcheck="false" title="點擊可直接修改考卷標題" class="text-2xl sm:text-[26px] font-bold text-center tracking-wider px-2 py-0.5">
+          國小一年級數學練習卷（20以下加減法）
+        </h2>
+        <span id="answer-sheet-stamp" class="hidden ml-3 px-2.5 py-0.5 border-2 border-red-600 text-red-600 font-bold text-base rounded-md transform -rotate-2">
+          解答卷
+        </span>
+      </div>
+
+      <!-- 學生基本資料欄位 -->
+      <div class="mt-4 flex flex-wrap items-center justify-between gap-y-2 text-[16px] sm:text-[17px] font-medium">
+        <div class="flex items-center gap-1">
+          <span>一年</span>
+          <span class="inline-block w-9 border-b border-black text-center">&nbsp;</span>
+          <span>班</span>
+        </div>
+        <div class="flex items-center gap-1">
+          <span>座號：</span>
+          <span class="inline-block w-11 border-b border-black text-center">&nbsp;</span>
+        </div>
+        <div class="flex items-center gap-1">
+          <span>姓名：</span>
+          <span class="inline-block w-24 border-b border-black text-center">&nbsp;</span>
+        </div>
+        <div class="flex items-center gap-1">
+          <span>用時：</span>
+          <span class="inline-block w-10 border-b border-black text-center">&nbsp;</span>
+          <span>分</span>
+          <span class="inline-block w-10 border-b border-black text-center">&nbsp;</span>
+          <span>秒</span>
+        </div>
+        <div class="flex items-center gap-1">
+          <span>得分：</span>
+          <span class="inline-block w-14 border-b border-black text-center">&nbsp;</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 大題標題 -->
+    <div class="mb-4 text-[18px] font-bold flex items-center justify-between">
+      <span>一、算算看，把答案寫在空格裡：</span>
+      <span id="points-hint" class="text-sm font-normal text-gray-700">（共 30 題）</span>
+    </div>
+
+    <!-- 橫式題目網格容器 -->
+    <div id="equations-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-4">
+      <!-- 題目由 JavaScript 動態生成 -->
+    </div>
+  </main>
+
+  <script>
+    /**
+     * 個位數加減法橫式練習卷生成器
+     * 支援：
+     * 1. 加減混合（嚴格 50/50 均分）、純加法、純減法
+     * 2. 10以內加減法（結果 0~10，無進退位）、20以內進退位個位數運算（如 7+8=15、15-7=8）、全部混合
+     * 3. 標準橫式（5 + 3 = ___）、括號填未知數（5 + ( ) = 8 或 ( ) - 3 = 4）、混合題型
+     * 4. 20 / 30 / 40 / 50 / 60 題自動調整欄位數與字級大小，確保單頁 A4 完美呈現
+     */
+
+    let currentEquations = [];
+    let showAnswers = false;
+
+    function randInt(min, max) {
+      return Math.floor(Math.random() * (max - min + 1)) + min;
+    }
+
+    function shuffleArray(array) {
+      const arr = [...array];
+      for (let i = arr.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+      }
+      return arr;
+    }
+
+    /**
+     * 依據設定建立所有符合「20以下」條件的合法題庫池（Pool）
+     * 確保所有算式的運算數與答案皆 <= 20
+     */
+    function buildCandidatePool(opType, rangeMode, allowZero) {
+      const candidates = [];
+      const minDigit = allowZero ? 0 : 1;
+
+      // 1. 產生加法候選題：a + b = sum (a, b >= minDigit, sum <= 20)
+      if (opType === 'add' || opType === 'mixed') {
+        for (let a = minDigit; a <= 20; a++) {
+          for (let b = minDigit; b <= 20 - a; b++) {
+            const sum = a + b;
+            if (sum > 20) continue;
+
+            // 判斷是否為進位加法（個位數相加 >= 10 且 a, b 皆為個位數）
+            const isCarry = (a < 10 && b < 10 && sum > 10);
+
+            if (rangeMode === 'within10' && a <= 10 && b <= 10) {
+              candidates.push({ op: '+', left: a, right: b, result: sum, key: `+:${a},${b}` });
+            } else if (rangeMode === 'carry20' && isCarry) {
+              candidates.push({ op: '+', left: a, right: b, result: sum, key: `+:${a},${b}` });
+            } else if (rangeMode === 'no_carry20' && !isCarry) {
+              candidates.push({ op: '+', left: a, right: b, result: sum, key: `+:${a},${b}` });
+            } else if (rangeMode === 'all20') {
+              candidates.push({ op: '+', left: a, right: b, result: sum, key: `+:${a},${b}` });
+            }
+          }
+        }
+      }
+
+      // 2. 產生減法候選題：minuend - subtrahend = diff (minuend <= 20, diff >= minDigit)
+      if (opType === 'sub' || opType === 'mixed') {
+        for (let minuend = minDigit; minuend <= 20; minuend++) {
+          for (let sub = minDigit; sub <= minuend; sub++) {
+            const diff = minuend - sub;
+            if (!allowZero && diff === 0) continue;
+
+            // 判斷是否為退位減法（被減數 11~19，減數為個位數，且被減數個位 < 減數，如 15 - 7 = 8）
+            const isBorrow = (minuend >= 11 && sub <= 9 && (minuend % 10) < sub);
+
+            if (rangeMode === 'within10' && minuend <= 10 && sub <= 10) {
+              candidates.push({ op: '-', left: minuend, right: sub, result: diff, key: `-:${minuend},${sub}` });
+            } else if (rangeMode === 'carry20' && isBorrow) {
+              candidates.push({ op: '-', left: minuend, right: sub, result: diff, key: `-:${minuend},${sub}` });
+            } else if (rangeMode === 'no_carry20' && !isBorrow) {
+              candidates.push({ op: '-', left: minuend, right: sub, result: diff, key: `-:${minuend},${sub}` });
+            } else if (rangeMode === 'all20') {
+              candidates.push({ op: '-', left: minuend, right: sub, result: diff, key: `-:${minuend},${sub}` });
+            }
+          }
+        }
+      }
+
+      return candidates;
+    }
+
+    /**
+     * 將基礎算式轉換為指定的展示格式（標準橫式 或 括號填未知數）
+     */
+    function formatEquationItem(rawItem, formatMode) {
+      let useMissing = false;
+      if (formatMode === 'missing') useMissing = true;
+      else if (formatMode === 'mixed_format') useMissing = Math.random() < 0.35;
+
+      if (!useMissing) {
+        // 標準橫式：left op right = [result]
+        return {
+          op: rawItem.op,
+          slot1: { text: String(rawItem.left), isBlank: false },
+          operator: rawItem.op,
+          slot2: { text: String(rawItem.right), isBlank: false },
+          slot3: { text: String(rawItem.result), isBlank: true },
+          blankStyle: 'underline'
+        };
+      } else {
+        // 括號填未知數：隨機挖空第一個數或第二個數
+        const hideFirst = Math.random() < 0.5;
+        if (hideFirst) {
+          return {
+            op: rawItem.op,
+            slot1: { text: String(rawItem.left), isBlank: true },
+            operator: rawItem.op,
+            slot2: { text: String(rawItem.right), isBlank: false },
+            slot3: { text: String(rawItem.result), isBlank: false },
+            blankStyle: 'paren'
+          };
+        } else {
+          return {
+            op: rawItem.op,
+            slot1: { text: String(rawItem.left), isBlank: false },
+            operator: rawItem.op,
+            slot2: { text: String(rawItem.right), isBlank: true },
+            slot3: { text: String(rawItem.result), isBlank: false },
+            blankStyle: 'paren'
+          };
+        }
+      }
+    }
+
+    /**
+     * 生成整份考卷題目
+     */
+    function generateWorksheet() {
+      const opType = document.getElementById('select-op').value;
+      const rangeMode = document.getElementById('select-range').value;
+      const formatMode = document.getElementById('select-format').value;
+      const count = parseInt(document.getElementById('select-count').value, 10) || 30;
+      const allowZero = document.getElementById('select-zero').value === 'allow_zero';
+
+      const allCandidates = buildCandidatePool(opType, rangeMode, allowZero);
+      const addPool = shuffleArray(allCandidates.filter(c => c.op === '+'));
+      const subPool = shuffleArray(allCandidates.filter(c => c.op === '-'));
+
+      let selectedRaw = [];
+
+      if (opType === 'mixed') {
+        const half = Math.floor(count / 2);
+        const addNeeded = half;
+        const subNeeded = count - half;
+
+        selectedRaw.push(...pickWithoutExcessRepeat(addPool, addNeeded));
+        selectedRaw.push(...pickWithoutExcessRepeat(subPool, subNeeded));
+        selectedRaw = shuffleArray(selectedRaw);
+      } else if (opType === 'add') {
+        selectedRaw = pickWithoutExcessRepeat(addPool, count);
+      } else {
+        selectedRaw = pickWithoutExcessRepeat(subPool, count);
+      }
+
+      currentEquations = selectedRaw.map(item => formatEquationItem(item, formatMode));
+
+      updateStatsAndHints(count, selectedRaw);
+      renderEquations();
+    }
+
+    /**
+     * 從候選池挑選指定數量的題目，優先完全不重複；若題數大於池子總數才進行第二輪洗牌補充
+     */
+    function pickWithoutExcessRepeat(pool, needed) {
+      if (pool.length === 0) return [];
+      const result = [];
+      let currentBatch = shuffleArray(pool);
+      let idx = 0;
+
+      while (result.length < needed) {
+        if (idx >= currentBatch.length) {
+          currentBatch = shuffleArray(pool);
+          idx = 0;
+        }
+        result.push(currentBatch[idx]);
+        idx++;
+      }
+      return result;
+    }
+
+    function updateStatsAndHints(count, selectedRaw) {
+      const addCount = selectedRaw.filter(q => q.op === '+').length;
+      const subCount = selectedRaw.filter(q => q.op === '-').length;
+
+      document.getElementById('badge-op-stats').textContent = `加法 ${addCount} 題 / 減法 ${subCount} 題`;
+
+      const hintEl = document.getElementById('points-hint');
+      if (count === 20) hintEl.textContent = '（每題 5 分，共 100 分）';
+      else if (count === 50) hintEl.textContent = '（每題 2 分，共 100 分）';
+      else hintEl.textContent = `（共 ${count} 題，請仔細計算）`;
+    }
+
+    /**
+     * 依據題數決定欄數與版面間距（確保 20~60 題都能完美排入單張 A4）
+     */
+    function getLayoutConfig(count) {
+      if (count <= 20) {
+        return {
+          cols: 2,
+          gridClass: 'grid grid-cols-1 sm:grid-cols-2 gap-x-10 gap-y-6',
+          fontSizeClass: 'text-[22px] sm:text-[24px]',
+          rowPyClass: 'py-2',
+          printCols: 'repeat(2, 1fr)',
+          printGap: '20px 36px',
+          printFontSize: '23px'
+        };
+      } else if (count <= 30) {
+        return {
+          cols: 2,
+          gridClass: 'grid grid-cols-1 sm:grid-cols-2 gap-x-10 gap-y-4',
+          fontSizeClass: 'text-[20px] sm:text-[22px]',
+          rowPyClass: 'py-1',
+          printCols: 'repeat(2, 1fr)',
+          printGap: '14px 36px',
+          printFontSize: '21px'
+        };
+      } else if (count <= 40) {
+        return {
+          cols: 2,
+          gridClass: 'grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-2.5',
+          fontSizeClass: 'text-[18px] sm:text-[20px]',
+          rowPyClass: 'py-0.5',
+          printCols: 'repeat(2, 1fr)',
+          printGap: '9px 32px',
+          printFontSize: '19px'
+        };
+      } else if (count <= 50) {
+        return {
+          cols: 3,
+          gridClass: 'grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-x-5 gap-y-3',
+          fontSizeClass: 'text-[17px] sm:text-[18px]',
+          rowPyClass: 'py-0.5',
+          printCols: 'repeat(3, 1fr)',
+          printGap: '11px 18px',
+          printFontSize: '18px'
+        };
+      } else {
+        return {
+          cols: 3,
+          gridClass: 'grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-x-5 gap-y-2',
+          fontSizeClass: 'text-[16px] sm:text-[17.5px]',
+          rowPyClass: 'py-0',
+          printCols: 'repeat(3, 1fr)',
+          printGap: '7.5px 18px',
+          printFontSize: '17px'
+        };
+      }
+    }
+
+    function renderSlotHtml(slot, blankStyle, isPrint = false) {
+      if (!slot.isBlank) {
+        return `<span class="inline-block min-w-[26px] text-center font-medium">${slot.text}</span>`;
+      }
+
+      if (blankStyle === 'paren') {
+        if (isPrint) {
+          return `<span class="paren-blank">（<span class="${showAnswers ? 'ans-red' : 'ans-hidden'}">${showAnswers ? slot.text : '&nbsp;'}</span>）</span>`;
+        }
+        return `<span class="inline-flex items-center">（<span class="inline-block min-w-[38px] text-center font-bold ${showAnswers ? 'text-red-600' : 'text-transparent select-none'}">${showAnswers ? slot.text : '&nbsp;'}</span>）</span>`;
+      } else {
+        // 底線作答格
+        if (isPrint) {
+          return `<span class="line-blank ${showAnswers ? 'ans-red' : ''}">${showAnswers ? slot.text : '&nbsp;'}</span>`;
+        }
+        return `<span class="inline-block min-w-[54px] border-b-2 border-slate-700 text-center font-bold leading-tight ${showAnswers ? 'text-red-600' : 'text-transparent select-none'}">${showAnswers ? slot.text : '&nbsp;'}</span>`;
+      }
+    }
+
+    function renderEquations() {
+      const grid = document.getElementById('equations-grid');
+      const count = currentEquations.length;
+      const layout = getLayoutConfig(count);
+
+      grid.className = layout.gridClass;
+
+      grid.innerHTML = currentEquations.map((eq, index) => {
+        const num = index + 1;
+        return `
+          <div class="equation-card flex items-center gap-2 ${layout.rowPyClass} ${layout.fontSizeClass} border-b border-dashed border-slate-200">
+            <span class="text-xs sm:text-sm text-slate-400 font-normal w-7 text-right select-none">(${num})</span>
+            <div class="flex items-center gap-1.5 tracking-wide">
+              ${renderSlotHtml(eq.slot1, eq.blankStyle, false)}
+              <span class="font-bold px-0.5">${eq.operator}</span>
+              ${renderSlotHtml(eq.slot2, eq.blankStyle, false)}
+              <span class="font-bold px-0.5">＝</span>
+              ${renderSlotHtml(eq.slot3, eq.blankStyle, false)}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    /**
+     * 建構純淨獨立的 A4 列印版 HTML（完全不受 iframe 沙盒限制，保證新分頁與下載檔 100% 可列印）
+     */
+    function buildStandalonePrintHtml(autoTriggerPrint = true) {
+      const titleText = document.getElementById('exam-title').innerText.trim() || '國小一年級數學 20以下加減法練習卷';
+      const pointsText = document.getElementById('points-hint').innerText;
+      const count = currentEquations.length;
+      const layout = getLayoutConfig(count);
+
+      const itemsHtml = currentEquations.map((eq, index) => {
+        const num = index + 1;
+        return `
+          <div class="eq-item">
+            <span class="eq-num">(${num})</span>
+            <div class="eq-expr">
+              ${renderSlotHtml(eq.slot1, eq.blankStyle, true)}
+              <span class="op">${eq.operator}</span>
+              ${renderSlotHtml(eq.slot2, eq.blankStyle, true)}
+              <span class="op">＝</span>
+              ${renderSlotHtml(eq.slot3, eq.blankStyle, true)}
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      return `<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <title>${titleText}${showAnswers ? '（解答卷）' : ''}</title>
+  <style>
+    @page { size: A4 portrait; margin: 12mm; }
+    * { box-sizing: border-box; }
+    body {
+      font-family: "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+      font-variant-numeric: tabular-nums;
+      color: #000;
+      background: #f1f5f9;
+      margin: 0;
+      padding: 0;
+    }
+    .toolbar {
+      background: #0f172a;
+      color: #fff;
+      padding: 12px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 14px;
+    }
+    .toolbar button {
+      background: #0284c7;
+      color: #fff;
+      border: none;
+      padding: 8px 18px;
+      border-radius: 8px;
+      font-weight: bold;
+      font-size: 14px;
+      cursor: pointer;
+    }
+    .toolbar button:hover { background: #0369a1; }
+    .sheet {
+      width: 210mm;
+      min-height: 297mm;
+      margin: 20px auto;
+      background: #fff;
+      padding: 14mm 16mm;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.12);
+    }
+    .header {
+      border-bottom: 2px solid #000;
+      padding-bottom: 10px;
+      margin-bottom: 18px;
+    }
+    .title-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+    }
+    h1 {
+      font-size: 25px;
+      margin: 0;
+      letter-spacing: 1px;
+      text-align: center;
+    }
+    .stamp {
+      border: 2px solid #dc2626;
+      color: #dc2626;
+      font-weight: bold;
+      padding: 2px 8px;
+      border-radius: 6px;
+      font-size: 15px;
+    }
+    .info-row {
+      margin-top: 14px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      font-size: 16.5px;
+      font-weight: 500;
+      gap: 8px;
+    }
+    .section-title {
+      font-size: 18px;
+      font-weight: bold;
+      margin-bottom: 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .section-hint { font-size: 14px; font-weight: normal; color: #333; }
+    .eq-grid {
+      display: grid;
+      grid-template-columns: ${layout.printCols};
+      gap: ${layout.printGap};
+    }
+    .eq-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: ${layout.printFontSize};
+      padding-bottom: 4px;
+      border-bottom: 1px dashed #cbd5e1;
+      page-break-inside: avoid;
+      break-inside: avoid;
+    }
+    .eq-num {
+      font-size: 13px;
+      color: #64748b;
+      width: 28px;
+      text-align: right;
+    }
+    .eq-expr {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .op { font-weight: bold; }
+    .line-blank {
+      display: inline-block;
+      min-width: 52px;
+      border-bottom: 1.5px solid #000;
+      text-align: center;
+      font-weight: bold;
+      line-height: 1.15;
+    }
+    .paren-blank span {
+      display: inline-block;
+      min-width: 36px;
+      text-align: center;
+      font-weight: bold;
+    }
+    .ans-red { color: #dc2626; }
+    .ans-hidden { color: transparent; }
+    @media print {
+      .toolbar { display: none !important; }
+      body { background: #fff !important; }
+      .sheet {
+        width: 100% !important;
+        min-height: auto !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        box-shadow: none !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="toolbar">
+    <span>📄 獨立列印預覽模式（若未自動跳出列印視窗，請按右側按鈕或 Ctrl+P / Cmd+P）</span>
+    <button onclick="window.print()">🖨️ 立即列印 / 另存 PDF</button>
+  </div>
+  <div class="sheet">
+    <div class="header">
+      <div class="title-row">
+        <h1>${titleText}</h1>
+        ${showAnswers ? '<span class="stamp">解答卷</span>' : ''}
+      </div>
+      <div class="info-row">
+        <div>班級：＿＿年＿＿班</div>
+        <div>座號：＿＿</div>
+        <div>姓名：＿＿＿＿＿＿</div>
+        <div>用時：＿＿分＿＿秒</div>
+        <div>得分：＿＿＿＿</div>
+      </div>
+    </div>
+    <div class="section-title">
+      <span>一、算算看，把答案寫在空格裡：</span>
+      <span class="section-hint">${pointsText}</span>
+    </div>
+    <div class="eq-grid">
+      ${itemsHtml}
+    </div>
+  </div>
+  ${autoTriggerPrint ? '<script>window.onload = function() { setTimeout(function() { window.focus(); window.print(); }, 300); };<\/script>' : ''}
+</body>
+</html>`;
+    }
+
+    function showToast(msg) {
+      const toast = document.getElementById('toast-notification');
+      const toastMsg = document.getElementById('toast-message');
+      if (toast && toastMsg) {
+        toastMsg.textContent = msg;
+        toast.classList.remove('hidden');
+      }
+    }
+
+    function handleDirectPrint() {
+      const banner = document.getElementById('print-fallback-banner');
+      if (banner) banner.classList.remove('hidden');
+      try {
+        window.focus();
+        window.print();
+      } catch (err) {
+        openPrintInNewTab();
+      }
+    }
+
+    function openPrintInNewTab() {
+      const htmlContent = buildStandalonePrintHtml(true);
+      try {
+        const blob = new Blob([htmlContent], { type: 'text/html;charset=utf-8' });
+        const blobUrl = URL.createObjectURL(blob);
+        const printWin = window.open(blobUrl, '_blank');
+
+        if (!printWin || printWin.closed || typeof printWin.closed === 'undefined') {
+          // 嘗試使用動態 <a> 標籤模擬點擊開啟新分頁
+          const link = document.createElement('a');
+          link.href = blobUrl;
+          link.target = '_blank';
+          link.rel = 'noopener noreferrer';
+          document.body.appendChild(link);
+          link.click();
+          document.body.removeChild(link);
+
+          // 同時提供自動下載備案與提示，確保在嚴格沙盒中也能順利取得考卷
+          downloadStandaloneHtml();
+          showToast('若新分頁未開啟（受瀏覽器或預覽視窗阻擋），系統已同步為您下載考卷檔，雙擊開啟下載的 HTML 檔即可列印！');
+        }
+      } catch (e) {
+        downloadStandaloneHtml();
+        showToast('預覽環境限制開啟新分頁，已自動為您下載獨立考卷檔，請雙擊開啟後列印！');
+      }
+    }
+
+    function downloadStandaloneHtml() {
+      const htmlContent = buildStandalonePrintHtml(false);
+      const blob = new Blob([htmlContent], { type: 'text/html;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      const suffix = showAnswers ? '_解答卷' : '';
+      a.href = url;
+      a.download = `20以下加減法練習卷${suffix}.html`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    function toggleAnswers() {
+      showAnswers = !showAnswers;
+      const btnText = document.getElementById('text-toggle-answer');
+      const btnToggle = document.getElementById('btn-toggle-answer');
+      const stamp = document.getElementById('answer-sheet-stamp');
+      const statusBadge = document.getElementById('status-badge');
+
+      if (showAnswers) {
+        btnText.textContent = '隱藏解答';
+        btnToggle.classList.remove('bg-emerald-50', 'text-emerald-700', 'border-emerald-200');
+        btnToggle.classList.add('bg-red-50', 'text-red-700', 'border-red-200');
+        stamp.classList.remove('hidden');
+        statusBadge.textContent = '解答卷模式';
+        statusBadge.className = 'px-2.5 py-0.5 rounded-full bg-red-100 text-red-800 font-medium';
+      } else {
+        btnText.textContent = '顯示解答';
+        btnToggle.classList.remove('bg-red-50', 'text-red-700', 'border-red-200');
+        btnToggle.classList.add('bg-emerald-50', 'text-emerald-700', 'border-emerald-200');
+        stamp.classList.add('hidden');
+        statusBadge.textContent = '學生作答卷';
+        statusBadge.className = 'px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 font-medium';
+      }
+
+      renderEquations();
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      document.getElementById('btn-generate').addEventListener('click', generateWorksheet);
+      document.getElementById('btn-toggle-answer').addEventListener('click', toggleAnswers);
+      document.getElementById('btn-print-newtab').addEventListener('click', openPrintInNewTab);
+      document.getElementById('btn-banner-newtab').addEventListener('click', openPrintInNewTab);
+      document.getElementById('btn-download-html').addEventListener('click', downloadStandaloneHtml);
+      document.getElementById('btn-print').addEventListener('click', handleDirectPrint);
+
+      document.getElementById('select-op').addEventListener('change', generateWorksheet);
+      document.getElementById('select-range').addEventListener('change', generateWorksheet);
+      document.getElementById('select-format').addEventListener('change', generateWorksheet);
+      document.getElementById('select-count').addEventListener('change', generateWorksheet);
+      document.getElementById('select-zero').addEventListener('change', generateWorksheet);
+
+      generateWorksheet();
+    });
+  </script>
+</body>
+</html>
