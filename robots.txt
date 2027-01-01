@@ -2,5 +2,3 @@ User-agent: *
 Allow: /
 
 Sitemap: https://edu.hawkvents.com/sitemap.xml
-
-test...

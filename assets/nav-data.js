@@ -19,5 +19,15 @@ window.EDU_PAGES = [
     "path": "/math/g2-clock",
     "title": "國小認識時鐘與時間考卷生成器 — 傳統指針鐘 A4 列印版",
     "category": "數學"
+  },
+  {
+    "path": "/202612A1",
+    "title": "20以下加減法橫式練習卷生成器 — A4 可列印版",
+    "category": "其他"
+  },
+  {
+    "path": "/202612A2",
+    "title": "國小二年級數學練習卷生成器 — 兩步驟雙比較應用題",
+    "category": "其他"
   }
 ];
